@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Compose Material 3 handles full light/dark theming at runtime (ADR-002). -->
+    <style name="Theme.BHNotes" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
