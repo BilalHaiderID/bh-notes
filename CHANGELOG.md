@@ -2,46 +2,37 @@
 
 All notable changes to **BH Notes** are documented in this file.
 
-> **Verification Notice:** No APK build, KSP schema export (`1.json`), unit test, instrumented UI test, or runtime security test has been executed locally yet because the host lacks JDK 17+, Gradle, Kotlin compiler, Android SDK, and `aapt2` (`ADR-011`). All code items below are **static / uncompiled** until verified via GitHub Actions CI or Android Studio.
-
 ---
 
-## [0.1.0-unreleased] — 2026-12-28
+## [1.0.0-beta.1] — 2026-12-28 (Pre-release · Debug Build)
 
-### Added — Documentation & Architecture (Phases 1–2, 9)
-- `README.md` — Project overview, MVP scope, documentation index, and build blocker status.
-- `docs/REQUIREMENTS_SRS.md` — Consolidated Phase 1 SRS (`F1`–`F10`, NFRs, UTF-8 byte caps, screen routes).
-- `docs/ARCHITECTURE.md` — Single-module `:app` offline-first MVVM architecture & state-machine contracts.
-- `docs/DATABASE_SPEC.md` — Final Room/SQLite v1 schema (`categories`, `notes`), explicit indexes, `COUNT(n.id)`, `ON DELETE SET NULL`, `updated_at` rules, and bounded tombstone spec.
-- `docs/DECISIONS.md` — Architecture & Policy Decision Log (`ADR-001`–`ADR-011`).
-- `docs/IMPLEMENTATION_PLAN.md` & `docs/BUILD_SOLUTIONS.md` — Feasibility, Phase 4–5 sequencing, and verified toolchain solutions.
-- `docs/TEST_PLAN.md` — Acceptance criteria & test matrix (`FT-01`–`10`, `DB-01`–`12`, `EC-01`–`06`, `SEC-01`–`03`, all `UNTESTED`).
-- `docs/INSTALLATION.md` & `docs/TROUBLESHOOTING.md` — Setup/build guide (CI, Android Studio, Termux fallback) and troubleshooting guide.
-- `docs/CODE_REVIEW_P6.md`, `docs/CONTRACT_AUDIT.md`, `docs/SECURITY_REVIEW_P7.md` — Static review and audit reports.
+**CI Run:** [`#52337609608`](https://github.com/BilalHaiderID/bh-notes/actions/runs/52337609608) (`success`, 1m43s on `ubuntu-latest`)  
+**Debug APK SHA-256:** `77c7451e3a135b171b9f5bb29fb760499d12f614e8f53469a4589e94410e5487`  
+**Room Schema Identity Hash:** `c23763157b76d595310932db4f53d29b`
 
-### Added — Android Application Source (Phases 4–5, Uncompiled)
-- Gradle & CI setup (`settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`, `gradle/libs.versions.toml`, `app/build.gradle.kts`, `app/proguard-rules.pro`, `.gitignore`, `.github/workflows/android-build.yml`).
-- Manifest, backup exclusions (`data_extraction_rules.xml`, `backup_rules.xml`), resources (`strings.xml`, `themes.xml`), `BHNotesApp`, `MainActivity`, and manual DI `AppContainer`.
-- Room v1 layer: `CategoryEntity`, `NoteEntity`, `CategoryDao`, `NoteDao`, `BhNotesDatabase`, and `BhNotesDatabaseTest`.
-- Domain/data layer: models, `Clock`, `TextValidators`, `SqlEscaper`, `TombstoneStore` (`max 256` / `30 min` TTL), `ThemePreferences` (singleton DataStore), repositories (`NotesRepository`, `CategoryRepository`, `ThemeRepository`), and `RepositoryLogicTest`.
-- Jetpack Compose Material 3 UI layer (19 files): Light/Dark theme tokens, reusable components, `HomeViewModel`/`NotesListScreen`, `NoteEditorViewModel`/`NoteEditorScreen`, `CategoryViewModel`/`CategoryManageScreen`, and `BhNotesNavHost`.
-- Prepared test suites (`ViewModelIntegrationTest`, `BhNotesUiTest`, `UNTESTED`).
+### Added — Application & Features
+- Offline-first native Android notes app (`com.bhnotes.app`) using Kotlin `2.3.20`, Jetpack Compose BOM `2026.03.00` (Material 3), Room `2.8.5` (WAL mode), Preferences DataStore `1.3.0`, Navigation Compose `2.9.6`, Lifecycle `2.9.4`, and manual DI (`AppContainer`).
+- All 10 core features: Create (blank discard), Edit (`SavedStateHandle` draft recovery + `imePadding()`), Delete with confirmation, Search (220 ms debounced + escaped `LIKE`), Pin (`updated_at` unchanged), Categories (`COUNT(notes.id)`, transactional Unicode duplicate check, `ON DELETE SET NULL`), Light/Dark/System themes, Auto-save (500 ms debounce + `NonCancellable` flush + bounded numeric-ID tombstone `256` / `30 min`), Created/Modified timestamps, and cold-restart persistence.
+- Exported and committed Room v1 schema at `app/schemas/com.bhnotes.app.data.local.db.BhNotesDatabase/1.json`.
+- GitHub Actions CI workflow (`.github/workflows/android-build.yml`) with `permissions: contents: read`, SHA-pinned actions, and 14-day artifact retention.
+- Complete project documentation under `docs/` (SRS, Architecture, Database Spec, ADRs, Test Plan, Installation, Troubleshooting, Code Review, Contract Audit, Security Review, Build Solutions, Delivery Report, and Task Board).
 
-### Fixed — Phase 6 Code Review & Contract Audit (`#24`)
-- Fixed `C1` compile error in `BhNotesNavHost.kt` (`NoteEditorUiState.NEW_NOTE_ID`).
-- Fixed `M1`/`CA-01` process-death draft restore by persisting `KEY_LAST_PERSISTED_REVISION` in `SavedStateHandle`.
-- Fixed `M2` quick-create category input clearing before async validation completes.
-- Fixed `M3`/`CA-02`/`CA-03` mid-`CREATING` pin/category delta sync and rollback on failure.
-- Fixed `CA-04` stale deleted `categoryId` cleanup in `SavedStateHandle`, `CA-05` external delete handling when `observeNoteById` emits `null`, and `CA-06` atomic dialog state update.
-- Fixed `M4` double `imePadding()` & timestamp footer weights in `NoteEditorScreen.kt`.
-- Fixed `M5` double-tap Back guard (`isClosing` + `Lifecycle.State.RESUMED`).
-- Minor polish: TalkBack pin icon label, instant clear-search bypass, shared `DateFormatters.formatDateTime()`.
+### Fixed — Review, Build & Test Verification
+- **Phase 6 Code Review (`C1`, `M1`–`M5`, `CA-01`–`CA-06`):** Resolved `NoteEditorUiState.NEW_NOTE_ID` reference, `KEY_LAST_PERSISTED_REVISION` process-death draft restore, async quick-create input clearing, mid-`CREATING` pin/category delta sync & rollback, double `imePadding()` & timestamp truncation, double-tap Back guard, stale `savedStateHandle` cleanup, external `note == null` deletion handling, and atomic dialog error updates.
+- **CI Dependency Alignment (`444f15c`):** Aligned Compose BOM (`2026.03.00`), Lifecycle (`2.9.4`), and Navigation (`2.9.6`) with AGP `8.13.0` / `compileSdk 36`.
+- **Unit Test Fixes (`d72404d`, `49587ed`):** Fixed `CategoryNameTooLong(50, 200)` constructor call and switched event collectors in `ViewModelIntegrationTest` to `UnconfinedTestDispatcher(testScheduler)` with full failure logging.
 
-### Security & Build Hardening — Phase 7 (`#25`, Static Only)
-- `SEC-M1`: Added `permissions: contents: read` to `.github/workflows/android-build.yml`.
-- `SEC-M2`: Pinned all 4 GitHub Actions to verified full commit SHAs (`git ls-remote`).
-- `SEC-L1`: Added `bh_notes.db-journal` exclusion to `data_extraction_rules.xml` and `backup_rules.xml`.
-- `SEC-L2`: Added `Log.i` stripping to `app/proguard-rules.pro`.
-- `SEC-L3`: Verified `.gitignore` excludes `*.jks`, `*.keystore`, `keystore.properties`, and `local.properties`.
+### Security Hardening (Static Verified)
+- `SEC-M1` / `SEC-M2`: Explicit `permissions: contents: read` and full 40-char SHA-pinned GitHub Actions.
+- `SEC-L1`: Excluded `bh_notes.db`, `-wal`, `-shm`, `-journal`, and `settings.preferences_pb` in both API 24–30 and API 31+ backup rules (`allowBackup="false"`).
+- `SEC-L2`: Stripped `Log.v`, `Log.d`, and `Log.i` in release ProGuard rules.
+- `SEC-L3`: Excluded `*.jks`, `*.keystore`, `keystore.properties`, and `local.properties` in `.gitignore`.
 - `SEC-L4`: Added `retention-days: 14` on CI artifact uploads.
-- Build config fixes (`#22`): Migrated `app/build.gradle.kts` to `kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }`, updated CI to `-Xmx3072m` with explicit `platforms;android-36`, and corrected the commented Termux `aapt2` path in `gradle.properties`.
+
+### Verification Status
+- `:app:assembleDebug` — **PASS**
+- `:app:testDebugUnitTest` — **PASS (16/16)**
+- Room `1.json` schema check (`DB-01`) — **PASS**
+- Instrumented tests (`BhNotesDatabaseTest`, `BhNotesUiTest`) — **PENDING** (not yet run on device/emulator)
+- Runtime security tests (`SEC-01`–`03`, `SEC-RT-01`–`04`) — **PENDING**
+- Signed release APK — **PENDING** (only debug APK attached to this pre-release)
