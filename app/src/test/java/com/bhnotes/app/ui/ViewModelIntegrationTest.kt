@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -232,7 +233,9 @@ class ViewModelIntegrationTest {
         val vm = NoteEditorViewModel(handle, notesRepo, catsRepo)
 
         val events = mutableListOf<EditorEvent>()
-        val job = backgroundScope.launch { vm.events.collect { events.add(it) } }
+        val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            vm.events.collect { events.add(it) }
+        }
 
         vm.onTitleChange("   ")
         vm.onBodyChange("\n\t")
@@ -240,7 +243,7 @@ class ViewModelIntegrationTest {
         advanceUntilIdle()
 
         assertEquals(0, notesRepo.createCalls)
-        assertTrue(events.contains(EditorEvent.NavigateBack))
+        assertTrue("Expected NavigateBack in $events", events.contains(EditorEvent.NavigateBack))
         job.cancel()
     }
 
@@ -292,7 +295,9 @@ class ViewModelIntegrationTest {
         advanceUntilIdle()
 
         val events = mutableListOf<EditorEvent>()
-        val job = backgroundScope.launch { vm.events.collect { events.add(it) } }
+        val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            vm.events.collect { events.add(it) }
+        }
 
         // Delete externally before user flushes edit.
         notesRepo.deleteNote(id)
@@ -303,7 +308,7 @@ class ViewModelIntegrationTest {
         assertEquals(1, notesRepo.createCalls)
         assertNull(notesRepo.getNoteById(id))
         assertEquals(EditorLifecycleState.DELETED, vm.uiState.value.lifecycleState)
-        assertTrue(events.any { it is EditorEvent.NoteDeletedAndClose })
+        assertTrue("Expected NoteDeletedAndClose in $events", events.any { it is EditorEvent.NoteDeletedAndClose })
         job.cancel()
     }
 
