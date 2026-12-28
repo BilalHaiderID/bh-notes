@@ -175,7 +175,11 @@ class ViewModelIntegrationTest {
         override suspend fun createCategory(rawName: String): AppResult<Long> {
             val trimmed = rawName.trim()
             if (trimmed.isEmpty()) return AppResult.Failure(AppError.Validation.BlankCategoryName)
-            if (trimmed.length > 50) return AppResult.Failure(AppError.Validation.CategoryNameTooLong)
+            if (trimmed.length > 50) {
+                return AppResult.Failure(
+                    AppError.Validation.CategoryNameTooLong(maxChars = 50, maxBytes = 200),
+                )
+            }
             if (store.value.any { it.name.equals(trimmed, ignoreCase = true) }) {
                 return AppResult.Failure(AppError.Domain.DuplicateCategory)
             }
